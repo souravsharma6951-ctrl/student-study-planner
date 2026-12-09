@@ -1,0 +1,22 @@
+const KEY="studyflow-tasks-v1";
+const form=document.getElementById("taskForm"),list=document.getElementById("taskList"),filters=[...document.querySelectorAll(".filter")];
+let tasks=[];try{tasks=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(tasks))tasks=[];}catch(e){tasks=[];}
+let filter="all";
+const save=()=>localStorage.setItem(KEY,JSON.stringify(tasks));
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=msg=>{const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove("show"),2000);};
+function render(){
+ const done=tasks.filter(t=>t.completed).length,total=tasks.length,pending=total-done,pct=total?Math.round(done/total*100):0;
+ document.getElementById("totalCount").textContent=total;document.getElementById("completedCount").textContent=done;document.getElementById("pendingCount").textContent=pending;document.getElementById("progressPercent").textContent=pct+"%";document.getElementById("progressBar").style.width=pct+"%";document.getElementById("listCount").textContent=total+" TASK"+(total===1?"":"S");document.getElementById("footerMessage").textContent=pending?pending+" task(s) left to tackle.":"A little progress adds up.";
+ let shown=tasks.filter(t=>filter==="all"||(filter==="pending"?!t.completed:t.completed));const sort=document.getElementById("sortSelect").value;
+ if(sort==="newest")shown.sort((a,b)=>b.created-a.created);else if(sort==="priority"){const rank={High:0,Normal:1,Low:2};shown.sort((a,b)=>rank[a.priority]-rank[b.priority]);}else shown.sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
+ if(!shown.length){list.innerHTML=`<div class="empty-state"><span>✦</span><h3>${total?(filter==="pending"?"No pending tasks":"No completed tasks yet"):"Your planner is ready"}</h3><p>${total?"Tasks matching this filter will appear here.":"Add your first task using the form."}</p></div>`;return;}
+ list.innerHTML=shown.map(t=>`<article class="task-item ${t.completed?"done":""}"><input class="task-check" type="checkbox" data-toggle="${safe(t.id)}" aria-label="Mark task complete" ${t.completed?"checked":""}><div class="task-main"><div class="task-title">${safe(t.title)}</div><div class="task-meta"><span>${safe(t.subject)}</span><span>·</span><span>${t.date?safe(new Date(t.date+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})):"No due date"}</span><span class="priority ${safe(t.priority)}">${safe(t.priority)} priority</span></div></div><button class="delete-btn" data-delete="${safe(t.id)}" aria-label="Delete task">×</button></article>`).join("");
+}
+form.addEventListener("submit",e=>{e.preventDefault();const title=document.getElementById("taskTitle").value.trim();if(!title)return;tasks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),title,subject:document.getElementById("taskSubject").value,date:document.getElementById("taskDate").value,priority:document.getElementById("taskPriority").value,completed:false,created:Date.now()});save();render();form.reset();document.getElementById("taskTitle").focus();toast("Task added to your planner.");});
+list.addEventListener("change",e=>{if(!e.target.dataset.toggle)return;const t=tasks.find(x=>x.id===e.target.dataset.toggle);if(t){t.completed=e.target.checked;save();render();toast(t.completed?"Task completed!":"Task moved to pending.");}});
+list.addEventListener("click",e=>{const b=e.target.closest("[data-delete]");if(!b)return;tasks=tasks.filter(t=>t.id!==b.dataset.delete);save();render();toast("Task deleted.");});
+filters.forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;filters.forEach(x=>x.classList.toggle("active",x===b));render();}));
+document.getElementById("sortSelect").addEventListener("change",render);
+document.getElementById("clearCompleted").addEventListener("click",()=>{const n=tasks.length;tasks=tasks.filter(t=>!t.completed);if(n===tasks.length){toast("No completed tasks to clear.");return;}save();render();toast("Completed tasks cleared.");});
+const now=new Date();document.getElementById("todayDate").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}).toUpperCase();document.getElementById("todayText").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});document.getElementById("year").textContent=now.getFullYear();render();
